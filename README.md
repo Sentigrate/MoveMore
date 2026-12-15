@@ -10,6 +10,9 @@ MoveMore accompanies the manuscript *Sentimo: From Wrist Motion to Step Counts a
 Mobility Profiles* (Sentigrate, KU Leuven, Ghent University – imec and Televic). It was developed in
 the European [DistriMuSe](https://distrimuse.eu/) project.
 
+![MoveMore day, week, care plan and ward views](docs/images/movemore-app.jpg)
+*Day, week, care plan and ward views. Demo data: real NHANES recordings with fictional residents.*
+
 | | |
 |---|---|
 | Sensor | [Movesense Flash](https://www.movesense.com/) (tested with firmware 1.0.1), worn on the wrist |
@@ -50,8 +53,15 @@ or Raspberry Pi, the folder format and the protocol.
 
 The Sentimo student was distilled from a transformer pretrained on about 19,000 hours of unlabeled
 wrist acceleration, then quantized to 8-bit weights. It runs with ONNX Runtime on the computer that
-syncs the sensor. The [model card](MODEL_CARD.md) lists its training data, results and limits. The
-main limits:
+syncs the sensor.
+
+![Sentimo training: self-supervised pretraining, then joint fine-tuning](docs/images/sentimo-training.png)
+
+![Model size against OxWalk step error](docs/images/model-size-vs-error.png)
+*The 8-bit student fits the 32 kB weight budget for the sensor; its error is 14.0 % against 9.8 % for
+the teacher.*
+
+The [model card](MODEL_CARD.md) lists its training data, results and limits. The main limits:
 
 - Error is highest in people with slow or assisted gait. On Mobilise-D it was highest after
   proximal femoral fracture.
