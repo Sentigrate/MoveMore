@@ -65,7 +65,8 @@ def test_native_pipeline_matches_golden_outputs():
             for column in frame:
                 if pd.api.types.is_datetime64_any_dtype(frame[column]):
                     frame[column] = frame[column].dt.as_unit("ns")
-        pd.testing.assert_frame_equal(actual, expected, check_freq=False, check_exact=True)
+        # Floating-point results differ across platforms in the last digits (macOS vs Linux).
+        pd.testing.assert_frame_equal(actual, expected, check_freq=False, rtol=1e-9, atol=1e-12)
 
 
 def test_path_precedence(monkeypatch, tmp_path):
