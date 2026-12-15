@@ -1,0 +1,29 @@
+# Dataset locations, relative to the data root.
+# Data root = $MOBILITY_DATA_ROOT, or .local/datasets/ when unset. Absolute paths also work, and any
+# single dataset can be overridden with MOBILITY_DATA_<NAME> (e.g. MOBILITY_DATA_CAPTURE24=/mnt/c24).
+# Fetch the public ones with `imm-download <name>`; see docs/datasets.md.
+internal_v35:
+  path: v35/imu                                # {train,val,test}.parquet, 104 Hz, m/s² (internal)
+  timezone: Europe/Brussels                    # timestamp_dt is UTC; analysis is in local time
+nhanes:
+  path: nhanes-raw80-subset                    # raw80_{g,h}/<SEQN>.tar.bz2, 80 Hz, g
+  pax_summary: small-subset-NHANES             # {2011,2013}/PAX{DAY,HR}_{G,H}.xpt
+  covariates: nhanes-covariates                # {2011,2013}/{DEMO,BMX,PFQ,MGX,CFQ,DPQ,HUQ,MCQ,DIQ}_{G,H}.xpt + mortality/*_MORT_2019_PUBLIC.dat
+capture24:
+  path: capture24                              # P001.csv.gz … P151.csv.gz + annotation dictionary
+oxwalk:
+  path: oxwalk/OxWalk_Dec2022                  # Wrist_100Hz/P01_wrist100.csv … (g, step = 1)
+pamap2:
+  path: pamap2/PAMAP2_Dataset/Protocol         # subject101.dat …
+wisdm_watch:
+  path: wisdm/wisdm-dataset/raw/watch/accel    # data_1600_accel_watch.txt …
+
+# Public Movesense research benchmarks; raw data remain git-ignored.
+bath:
+  path: movesense_public/bath
+mobi_g:
+  path: movesense_public/mobi_g
+gaitsav:
+  path: movesense_public/gaitsav
+strengthsense:
+  path: movesense_public/strengthsense

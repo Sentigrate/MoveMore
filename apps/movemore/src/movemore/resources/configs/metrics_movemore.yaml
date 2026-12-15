@@ -1,0 +1,127 @@
+# MoveMore counts steps with the Sentimo student.
+version: 0.4.0
+preprocessing:
+  resample_hz: 50.0
+  calibration:
+    enabled: true
+    window_s: 10.0
+    stationary_std_g: 0.013
+    min_stationary_windows: 50
+    min_axis_coverage_g: 0.3
+    max_iter: 1000
+    tol: 1.0e-10
+    max_final_error_g: 0.01
+wear:
+  window_min: 60.0
+  step_min: 15.0
+  std_threshold_g: 0.013
+  range_threshold_g: 0.05
+  min_axes: 2
+  min_wear_hours_per_day: 16.0
+  min_valid_days: 3
+epochs:
+  minute_s: 60.0
+  fine_s: 5.0
+volume:
+  light_mg: 45.0
+  mvpa_mg: 100.0
+steps:
+  backend: learned
+  learned_model: models/sentimo_edge_s_int8.onnx
+  window_s: 10.0
+  bandpass_hz:
+  - 0.5
+  - 3.0
+  filter_order: 4
+  min_std_g: 0.08
+  min_regularity: 0.3
+  step_freq_hz:
+  - 1.0
+  - 3.0
+  min_peak_distance_s: 0.3
+  peak_prominence_std: 0.5
+  peak_cadence_top_minutes: 30
+bouts:
+  max_gap_s: 10.0
+  min_bout_s: 10.0
+  long_bout_thresholds_s:
+  - 60.0
+  - 300.0
+fragmentation:
+  active_threshold_mg: 45.0
+  min_bout_min: 1
+circadian:
+  min_days: 7
+  bin_min: 60
+  m10_hours: 10
+  l5_hours: 5
+sleep:
+  backend: native
+  day_start_hour: 12
+  min_window_hours: 18.0
+  angle_median_window_min: 5.0
+  percentile: 10.0
+  percentile_multiplier: 15.0
+  threshold_bounds_deg:
+  - 0.13
+  - 0.5
+  min_block_min: 30.0
+  max_gap_min: 60.0
+  sustained_inactivity_deg: 5.0
+  sustained_inactivity_min: 5.0
+  min_awakening_min: 1.0
+nocturnal:
+  night_hours:
+  - 0
+  - 6
+  movement_epoch_s: 1.0
+  movement_angle_deg: 15.0
+  movement_enmo_mg: 100.0
+  min_event_gap_s: 3.0
+  restless_turn_count: 5
+  restless_window_s: 60.0
+  bed_exit_min_walk_s: 30.0
+index:
+  baseline_days: 28
+  min_baseline_days: 7
+  provisional_min_days: 3
+  z_clip: 3.0
+  components:
+    mean_enmo_mg:
+      domain: volume
+      sign: 1
+    steps:
+      domain: volume
+      sign: 1
+    peak30_cadence:
+      domain: capacity
+      sign: 1
+    long_bout_share_60s:
+      domain: continuity
+      sign: 1
+    astp:
+      domain: continuity
+      sign: -1
+    relative_amplitude:
+      domain: rhythm
+      sign: 1
+    interdaily_stability:
+      domain: rhythm
+      sign: 1
+    sleep_efficiency:
+      domain: sleep
+      sign: 1
+  domain_weights:
+    volume: 1.0
+    capacity: 1.0
+    continuity: 1.0
+    rhythm: 1.0
+    sleep: 1.0
+  alert:
+    z_threshold: -1.5
+    persistence_days: 3
+  trend:
+    window_days: 30
+    min_relative_change: 0.05
+    max_p_value: 0.05
+    min_persistence_days: 14

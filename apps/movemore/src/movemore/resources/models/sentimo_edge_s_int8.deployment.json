@@ -1,0 +1,7 @@
+{
+  "model_id": "sentimo_edge_s_int8",
+  "model_sha256": "e0b0649d6d438ce24b50ba7ff11b45347348dcd0b398ef9f4e98694d7e8a3dce",
+  "model_card_sha256": "7cbca808e0b2dbab21c75a781ce9a2ab85b0bc917fcdc542c02917b672647001",
+  "config_version": "0.4.0",
+  "distribution": "Apache-2.0, https://github.com/Sentigrate/MoveMore"
+}

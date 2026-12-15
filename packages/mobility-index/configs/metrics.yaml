@@ -1,0 +1,123 @@
+# Frozen metric definitions for the IMU mobility index.
+#
+# Every threshold that changes a reported number lives here. Several metrics (ASTP, intensity
+# bands, IS/IV) are only comparable across residents and over time when these values are held
+# fixed, so change them deliberately, bump `version`, and record why in docs/metrics.md.
+# The engine default (native step counter) is 0.2.1. scripts/sync_resources.py generates the
+# MoveMore config with the registry's measurement_config_version instead, because the learned step
+# backend changes step counts and the app must not mix the two regimes in one baseline.
+version: "0.2.1"
+
+preprocessing:
+  resample_hz: 50.0          # common rate across devices (v35 104 Hz, NHANES 80, Capture-24/OxWalk 100)
+  calibration:
+    enabled: true
+    window_s: 10.0           # van Hees 2014: non-overlapping 10 s windows
+    stationary_std_g: 0.013  # all axes below this → stationary window usable for the sphere fit
+    min_stationary_windows: 50
+    min_axis_coverage_g: 0.3 # each axis must reach ±0.3 g, otherwise the fit is under-determined
+    max_iter: 1000
+    tol: 1.0e-10
+    max_final_error_g: 0.01  # reject the fit (keep raw) if the residual stays above this
+
+wear:                        # metric 0
+  window_min: 60.0           # van Hees 2011/2013: 60 min windows ...
+  step_min: 15.0             # ... evaluated every 15 min
+  std_threshold_g: 0.013     # non-wear if ≥ `min_axes` axes have std below this ...
+  range_threshold_g: 0.050   # ... or range below this
+  min_axes: 2
+  min_wear_hours_per_day: 16.0
+  min_valid_days: 3          # residents with fewer valid days get no index
+
+epochs:
+  minute_s: 60.0             # daily summaries, fragmentation, circadian
+  fine_s: 5.0                # sleep (HDCZA) and nocturnal analysis
+
+volume:                      # metric 1 — wrist cut-points (Hildebrand 2014, rounded)
+  light_mg: 45.0
+  mvpa_mg: 100.0
+
+steps:                       # metric 2
+  backend: native            # native | stepcount (isolated Ox env) | learned (ONNX from imu-fm)
+  learned_model: null        # e.g. models/mobility_mae_v1.onnx (with its .card.json)
+  window_s: 10.0
+  bandpass_hz: [0.5, 3.0]
+  filter_order: 4
+  # Gate + prominence tuned on the OxWalk tuning split (27 participants, grid in
+  # evaluation/oxwalk.py); chosen from the interior of a flat optimum, not the grid edge.
+  min_std_g: 0.08            # gate: band-passed magnitude must move at least this much
+  min_regularity: 0.30       # gate: autocorrelation peak at the step lag
+  step_freq_hz: [1.0, 3.0]   # plausible step frequency (60–180 steps/min)
+  min_peak_distance_s: 0.3
+  peak_prominence_std: 0.5   # peak prominence as a fraction of the window std
+  peak_cadence_top_minutes: 30
+
+bouts:                       # metric 3
+  max_gap_s: 10.0            # merge walking windows separated by at most one window
+  min_bout_s: 10.0
+  long_bout_thresholds_s: [60.0, 300.0]
+
+fragmentation:               # metric 4
+  active_threshold_mg: 45.0  # same as volume.light_mg — a minute is "active" at or above this
+  min_bout_min: 1
+
+circadian:                   # metric 5
+  min_days: 7                # Van Someren non-parametric metrics need ≥7 consecutive valid days
+  bin_min: 60                # hourly bins (classic IS/IV definition)
+  m10_hours: 10
+  l5_hours: 5
+
+sleep:                       # metric 6 — HDCZA (van Hees 2018) + sustained-inactivity sleep (van Hees 2015)
+  backend: native            # native | asleep (isolated Ox env)
+  day_start_hour: 12         # sleep is analysed noon-to-noon
+  min_window_hours: 18.0     # skip partial noon-to-noon windows at the recording edges
+  angle_median_window_min: 5.0
+  percentile: 10.0
+  percentile_multiplier: 15.0
+  threshold_bounds_deg: [0.13, 0.50]
+  min_block_min: 30.0
+  max_gap_min: 60.0
+  sustained_inactivity_deg: 5.0
+  sustained_inactivity_min: 5.0
+  min_awakening_min: 1.0     # wake runs inside the SPT window shorter than this are not counted
+
+nocturnal:                   # metric 7 — restless: ≥5 turns within 60 s
+  night_hours: [0, 6]
+  movement_epoch_s: 1.0
+  movement_angle_deg: 15.0   # posture change between consecutive 1 s epochs that counts as a "turn"
+  movement_enmo_mg: 100.0
+  min_event_gap_s: 3.0       # turns closer than this are one event
+  restless_turn_count: 5
+  restless_window_s: 60.0
+  bed_exit_min_walk_s: 30.0
+
+index:                       # metric 8
+  baseline_days: 28
+  min_baseline_days: 7       # cold start: no score until this many valid days are in the baseline
+  provisional_min_days: 3    # short recordings: leave-one-day-out "provisional" score (UI only)
+  z_clip: 3.0
+  # Sign: +1 means "higher is better". Domains are equally weighted by default; weights within a
+  # domain are split evenly across its available components. Weighting is a consortium decision.
+  components:
+    mean_enmo_mg:          {domain: volume,     sign: 1}
+    steps:                 {domain: volume,     sign: 1}
+    peak30_cadence:        {domain: capacity,   sign: 1}
+    long_bout_share_60s:   {domain: continuity, sign: 1}
+    astp:                  {domain: continuity, sign: -1}
+    relative_amplitude:    {domain: rhythm,     sign: 1}
+    interdaily_stability:  {domain: rhythm,     sign: 1}
+    sleep_efficiency:      {domain: sleep,      sign: 1}
+  domain_weights:
+    volume: 1.0
+    capacity: 1.0
+    continuity: 1.0
+    rhythm: 1.0
+    sleep: 1.0
+  alert:                     # provisional; to be set with the care teams
+    z_threshold: -1.5
+    persistence_days: 3
+  trend:                     # flag a ≥5 % change over one month
+    window_days: 30
+    min_relative_change: 0.05
+    max_p_value: 0.05
+    min_persistence_days: 14 # window flag must hold this long: 7 d → 17 % false trends, 14 d → 3 % (synthetic design data)

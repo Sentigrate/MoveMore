@@ -1,0 +1,33 @@
+<style>
+header.top nav a[data-nav="live"], header.top nav a[data-nav="upload"], header.top nav a[data-nav="nhanes"],
+.page-head a[href="#/nhanes"], .page-head a[href="#/upload"], .btn.danger { display: none !important; }
+.offline-badge { font-size: 12px; color: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 2px 8px; }
+</style>
+<script>
+"use strict";
+// Read-only copy: answer the dashboard's API calls from the data stored in this file.
+(() => {
+  let store = null;
+  const ready = (async () => {
+    const bytes = Uint8Array.from(atob(document.getElementById("offline-data").textContent.trim()), (c) => c.charCodeAt(0));
+    const text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+    store = JSON.parse(text);
+  })();
+  const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  window.fetch = async (input, opts = {}) => {
+    await ready;
+    const path = typeof input === "string" ? input : input.url;
+    if ((opts.method || "GET").toUpperCase() !== "GET") return json({ detail: "This is a read-only copy of the dashboard." }, 403);
+    if (path in store.responses) return json(store.responses[path]);
+    const day = path.match(/^\/api\/residents\/([^/]+)\/day\/[^/]+$/);
+    if (day && store.latest_day[day[1]]) return json(store.responses[store.latest_day[day[1]]]);
+    return json({ detail: "Not part of this copy." }, 404);
+  };
+  if (!location.hash || /^#\/(live|upload|nhanes)$/.test(location.hash)) location.replace("#/people");
+  window.addEventListener("DOMContentLoaded", () => {
+    const badge = document.createElement("span");
+    badge.className = "offline-badge"; badge.textContent = "read-only copy";
+    document.getElementById("config-version")?.replaceWith(badge);
+  });
+})();
+</script>

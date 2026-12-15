@@ -1,0 +1,64 @@
+[project]
+name = "movemore"
+version = "0.1.0"
+description = "MoveMore personal and care web app, and the research dashboard, on the DistriMuSe wrist mobility index."
+readme = "README.md"
+license = "Apache-2.0"
+authors = [{ name = "Sentigrate" }]
+requires-python = ">=3.14"
+dependencies = [
+  "distrimuse-imu-mobility-index[learned]>=0.2,<0.3",
+  "fastapi>=0.115", "uvicorn[standard]>=0.30", "python-multipart>=0.0.9", "qrcode>=7.4",
+]
+
+[project.urls]
+Repository = "https://github.com/Sentigrate/MoveMore"
+
+[project.optional-dependencies]
+device = ["distrimuse-imu-mobility-index[device]>=0.2,<0.3"]
+coach = ["anthropic>=2.1.0"]
+
+[project.scripts]
+imm-movemore = "movemore.movemore:main"
+imm-reprocess = "movemore.reprocess:main"
+imm-dashboard = "movemore.server:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/movemore"]
+
+[tool.uv.sources]
+distrimuse-imu-mobility-index = { workspace = true }
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.11", "mypy>=1.10", "types-pyyaml>=6.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q --strict-markers"
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "NPY", "PD", "RUF"]
+ignore = [
+    "RUF001", "RUF002", "RUF003",  # unicode (×, −, ≥) is deliberate in docstrings
+]
+
+[tool.mypy]
+python_version = "3.14"
+strict = false
+warn_unused_ignores = true
+warn_redundant_casts = true
+disallow_untyped_defs = true
+check_untyped_defs = true
+ignore_missing_imports = true
+plugins = ["pydantic.mypy"]
+
+[tool.hatch.build.hooks.custom]

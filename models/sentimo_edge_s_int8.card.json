@@ -1,0 +1,38 @@
+{
+  "name": "sentimo_edge_s_int8",
+  "sha256": "e0b0649d6d438ce24b50ba7ff11b45347348dcd0b398ef9f4e98694d7e8a3dce",
+  "input": {
+    "name": "acc_g",
+    "shape": [
+      "batch",
+      260,
+      3
+    ],
+    "units": "g",
+    "sample_rate_hz": 26.0,
+    "window_s": 10.0
+  },
+  "outputs": {
+    "context_probs": [
+      "rest",
+      "walking",
+      "other_active"
+    ],
+    "steps": "continuous expected steps per 10-second window (sum of per-token rates)"
+  },
+  "step_postprocessing": "expected_capped",
+  "parameters": 5912,
+  "selection": {
+    "selection_split": "validation",
+    "rule": "minimum validation objective among three distillation seeds",
+    "selected": {
+      "seed": 1,
+      "validation_objective": 0.1482
+    }
+  },
+  "version": "1.0.0",
+  "licence": "Apache-2.0",
+  "step_cap": 35,
+  "walking_min_steps": 5,
+  "documentation": "MODEL_CARD.md"
+}

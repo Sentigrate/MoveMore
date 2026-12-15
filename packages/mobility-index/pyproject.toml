@@ -1,0 +1,92 @@
+[project]
+name = "distrimuse-imu-mobility-index"
+version = "0.2.0"
+description = "DistriMuSe wrist mobility index: daily wear, activity, steps, walking bouts, rhythm, sleep and night-time movement from wrist acceleration, and a personal-baseline index."
+readme = "README.md"
+license = "Apache-2.0"
+authors = [{ name = "Sentigrate" }]
+requires-python = ">=3.14"
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "pyarrow>=14.0",
+    "pydantic>=2.6",
+    "pyyaml>=6.0",
+    "scipy>=1.11",
+]
+
+[project.urls]
+Repository = "https://github.com/Sentigrate/MoveMore"
+
+[project.optional-dependencies]
+# Evaluation reports (figures, agreement statistics). lifelines serves the imu-fm survival studies.
+eval = [
+    "lifelines>=0.29",
+    "matplotlib>=3.8",
+    "scikit-learn>=1.3",
+]
+# Learned (ONNX) step/context backend exported from distrimuse-imu-fm.
+learned = ["onnxruntime>=1.18"]
+# Live Movesense streaming / multi-day recording over Bluetooth LE.
+device = ["bleak>=1.1"]
+# NOTE: OxWearables stepcount/asleep and Sensori are NOT Python dependencies of this package.
+# They carry an Oxford Academic Use Licence and incompatible Python pins (stepcount: <3.11),
+# so they run in isolated environments and are called through a subprocess backend.
+# See docs/configuration.md and research/scripts/setup_ox_env.sh.
+
+[project.scripts]
+imm-compute = "distrimuse_imu_mobility.cli.compute:main"
+imm-index = "distrimuse_imu_mobility.cli.index:main"
+imm-download = "distrimuse_imu_mobility.cli.download:main"
+imm-record = "distrimuse_imu_mobility.cli.record:main"
+imm-devices = "distrimuse_imu_mobility.cli.record:devices_main"
+imm-logger = "distrimuse_imu_mobility.cli.logger:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/distrimuse_imu_mobility"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"configs/metrics.yaml" = "distrimuse_imu_mobility/resources/metrics.yaml"
+"configs/datasets.yaml" = "distrimuse_imu_mobility/resources/datasets.yaml"
+
+[dependency-groups]
+dev = [
+    "mypy>=1.10",
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "ruff>=0.11",
+    "types-pyyaml>=6.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q --strict-markers -m 'not ox'"
+markers = [
+    "data: needs a local dataset on disk (skipped when missing)",
+    "ox: needs the isolated OxWearables environment (skipped when missing)",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "NPY", "PD", "RUF"]
+ignore = [
+    "RUF001", "RUF002", "RUF003",  # unicode (×, −, ≥) is deliberate in docstrings
+]
+
+[tool.mypy]
+python_version = "3.14"
+strict = false
+warn_unused_ignores = true
+warn_redundant_casts = true
+disallow_untyped_defs = true
+check_untyped_defs = true
+ignore_missing_imports = true
+plugins = ["pydantic.mypy"]

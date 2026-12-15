@@ -1,0 +1,35 @@
+cff-version: 1.2.0
+message: "If you use MoveMore or the Sentimo student, please cite the manuscript below and the version used."
+title: "MoveMore: Movesense logging, the Sentimo student step counter and a daily mobility profile"
+type: software
+version: 0.1.0
+license: Apache-2.0
+repository-code: "https://github.com/Sentigrate/MoveMore"
+authors:
+  - family-names: Ghesquiere
+    given-names: Michiel
+    affiliation: Sentigrate
+  - name: Sentigrate
+preferred-citation:
+  type: article
+  title: "Sentimo: From Wrist Motion to Step Counts and Interpretable Mobility Profiles"
+  authors:
+    - family-names: Ghesquiere
+      given-names: Michiel
+    - family-names: Feng
+      given-names: Xuan
+    - family-names: Karsmakers
+      given-names: Peter
+    - family-names: Lambrecht
+      given-names: Anton
+    - family-names: Wieme
+      given-names: Jorg
+    - family-names: Van Leemput
+      given-names: Dries
+    - family-names: Crombez
+      given-names: Pieter
+    - family-names: Simons
+      given-names: Lore
+    - family-names: De Moor
+      given-names: Thomas
+  year: 2026

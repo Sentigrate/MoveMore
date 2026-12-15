@@ -1,0 +1,73 @@
+"""Columns used by persisted analytics and application views."""
+
+INDEX_PREFIXES = (
+    "mobility_index",
+    "anchored_index",
+    "sub_",
+    "contrib_",
+    "status",
+    "alert",
+    "trend_flag",
+    "n_domains",
+    "prov_",
+)
+
+DAY_METRICS = [
+    "config_version",
+    "steps_backend",
+    "wear_h",
+    "valid_day",
+    "steps",
+    "peak1_cadence",
+    "peak30_cadence",
+    "mean_enmo_mg",
+    "sedentary_min",
+    "light_min",
+    "mvpa_min",
+    "n_bouts",
+    "longest_bout_s",
+    "long_bout_share_60s",
+    "astp",
+    "sed_bout_gini",
+    "interdaily_stability",
+    "intradaily_variability",
+    "relative_amplitude",
+    "sleep_onset",
+    "wake_time",
+    "spt_h",
+    "tst_h",
+    "sleep_efficiency",
+    "waso_min",
+    "n_awakenings",
+    "turn_events",
+    "restless_episodes",
+    "restless_min",
+    "night_enmo_mg",
+    "bed_exits",
+]
+
+PERIOD_METRICS = [
+    "valid_day",
+    "wear_h",
+    "steps",
+    "mean_enmo_mg",
+    "sedentary_min",
+    "light_min",
+    "mvpa_min",
+    "longest_bout_s",
+    "sleep_onset",
+    "wake_time",
+    "tst_h",
+    "sleep_efficiency",
+    "waso_min",
+]
+
+REFERENCE_METRICS = [
+    "steps",
+    "mean_enmo_mg",
+    "sedentary_min",
+    "light_min",
+    "mvpa_min",
+    "tst_h",
+    "sleep_efficiency",
+]
