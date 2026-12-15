@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use MoveMore or the Sentimo student, please cite the manuscript below and the version used."
 title: "MoveMore: Movesense logging, the Sentimo student step counter and a daily mobility profile"
 type: software
-version: 0.1.0
+version: 0.1.1
 license: Apache-2.0
 repository-code: "https://github.com/Sentigrate/MoveMore"
 authors:
