@@ -55,7 +55,10 @@ The Sentimo student was distilled from a transformer pretrained on about 19,000 
 wrist acceleration, then quantized to 8-bit weights. It runs with ONNX Runtime on the computer that
 syncs the sensor.
 
-![Sentimo training: self-supervised pretraining, then joint fine-tuning](docs/images/sentimo-training.png)
+![Sentimo: training and distillation, the daily mobility profile, step-count error and the index in NHANES](docs/images/sentimo-overview.png)
+*Figure 1 of the manuscript. (a) Pretraining, fine-tuning and distillation into the 8-bit student.
+(b) From a day of wrist motion to the daily profile. (c) Step-count error per person. (d) The index
+in 2,893 older adults from NHANES. The wristband is an AI-generated illustration.*
 
 ![Model size against OxWalk step error](docs/images/model-size-vs-error.png)
 *The 8-bit student fits the 32 kB weight budget for the sensor; its error is 14.0 % against 9.8 % for
