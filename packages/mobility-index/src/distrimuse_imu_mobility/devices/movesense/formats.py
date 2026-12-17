@@ -28,6 +28,7 @@ from distrimuse_imu_mobility.devices.movesense.recording import (
     read_recording,
 )
 from distrimuse_imu_mobility.io.archive import extract_zip
+from distrimuse_imu_mobility.io.base import first_pass
 from distrimuse_imu_mobility.schema import AXES, AccelRecording
 
 
@@ -48,16 +49,28 @@ def _estimate_fs(index: pd.DatetimeIndex) -> float:
 
 
 def _frame_to_recording(
-    index: pd.DatetimeIndex, values: np.ndarray, subject: str, source: str, fs: float | None = None
+    index: pd.DatetimeIndex,
+    values: np.ndarray,
+    subject: str,
+    source: str,
+    fs: float | None = None,
+    *,
+    utc_order: bool = False,
 ) -> AccelRecording:
+    """``utc_order``: ``index`` is local time converted from UTC, already in UTC order."""
     data = pd.DataFrame(to_g(values.astype(float)), index=index, columns=list(AXES))
-    data = data[~data.index.duplicated()].sort_index()
+    if not utc_order:
+        data = data.sort_index(kind="stable")
+    data = data[first_pass(data.index)]
     return AccelRecording(data, fs or _estimate_fs(data.index), subject, source)
 
 
-def _utc_us_to_local(us: np.ndarray, tz: str) -> pd.DatetimeIndex:
-    idx = pd.to_datetime(np.asarray(us, dtype=np.int64), unit="us", utc=True)
-    return idx.tz_convert(tz).tz_localize(None)
+def _utc_us_to_local(us: np.ndarray, tz: str) -> tuple[pd.DatetimeIndex, np.ndarray]:
+    """Local wall-clock times in UTC order, and the order that sorts ``us``."""
+    us = np.asarray(us, dtype=np.int64)
+    order = np.argsort(us, kind="stable")
+    idx = pd.to_datetime(us[order], unit="us", utc=True)
+    return idx.tz_convert(tz).tz_localize(None), order
 
 
 def load_any(
@@ -89,21 +102,23 @@ def load_any(
         raise UnsupportedFormat(f"unsupported file type: {p.name}")
     cols = {c.lower(): c for c in frame.columns}
     if {"timestamp", "acc_x", "acc_y", "acc_z"} <= set(cols):  # DistriMuSe collection CSV
-        idx = _utc_us_to_local(frame[cols["timestamp"]].to_numpy(), tz)
-        vals = frame[[cols["acc_x"], cols["acc_y"], cols["acc_z"]]].to_numpy()
-        return _frame_to_recording(idx, vals, subj, "distrimuse_collection_csv")
+        idx, order = _utc_us_to_local(frame[cols["timestamp"]].to_numpy(), tz)
+        vals = frame[[cols["acc_x"], cols["acc_y"], cols["acc_z"]]].to_numpy()[order]
+        return _frame_to_recording(idx, vals, subj, "distrimuse_collection_csv", utc_order=True)
     time_col = "time" if "time" in cols else "timestamp" if "timestamp" in cols else None
     if time_col and {"x", "y", "z"} <= set(cols):  # generic contract (OxWalk/Capture-24 style too)
         t = frame[cols[time_col]]
         idx = pd.DatetimeIndex(
             pd.to_datetime(t)
-            if not np.issubdtype(t.dtype, np.number)
+            if not pd.api.types.is_numeric_dtype(t)
             else pd.to_datetime(t, unit="s")
         )
-        if idx.tz is not None:
-            idx = idx.tz_convert(tz).tz_localize(None)
         vals = frame[[cols["x"], cols["y"], cols["z"]]].to_numpy()
-        return _frame_to_recording(idx, vals, subj, "csv")
+        aware = idx.tz is not None
+        if aware:
+            order = np.argsort(idx.asi8, kind="stable")
+            idx, vals = idx[order].tz_convert(tz).tz_localize(None), vals[order]
+        return _frame_to_recording(idx, vals, subj, "csv", utc_order=aware)
     raise UnsupportedFormat(
         f"cannot recognise columns {list(frame.columns)[:8]}; expected time,x,y,z or "
         "timestamp,acc_x,acc_y,acc_z"
@@ -124,5 +139,7 @@ def _load_imu_samples_jsonl(p: Path, subj: str, tz: str) -> AccelRecording:
             rows.append(samples[:, :3])
     if not rows:
         raise UnsupportedFormat("empty JSONL")
-    idx = _utc_us_to_local(np.concatenate(times), tz)
-    return _frame_to_recording(idx, np.vstack(rows), subj, "imu_samples_v1", fs)
+    idx, order = _utc_us_to_local(np.concatenate(times), tz)
+    return _frame_to_recording(
+        idx, np.vstack(rows)[order], subj, "imu_samples_v1", fs, utc_order=True
+    )

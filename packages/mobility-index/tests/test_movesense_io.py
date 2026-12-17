@@ -146,3 +146,41 @@ def test_remove_range_drops_samples_and_inner_gaps(tmp_path: Path) -> None:
     t = frame["time_utc_ns"].to_numpy()
     assert removed == 2080 - len(frame) and not ((t >= t0_ns) & (t <= t1_ns)).any()
     assert info.samples == len(frame) and info.gaps == []  # the gap lay inside the span
+
+
+def _autumn_dst_utc_us(fs: float, seed: int = 0) -> np.ndarray:
+    """Two hours of jittered timestamps around the 2026-10-25 01:00 UTC clock change in Brussels."""
+    start = int(pd.Timestamp("2026-10-25 00:30", tz="UTC").value // 1000)
+    n = int(2 * 3600 * fs)
+    jitter = np.random.default_rng(seed).integers(-200, 200, n)
+    return start + np.round(np.arange(n) * 1e6 / fs).astype(np.int64) + jitter
+
+
+def test_recording_keeps_first_pass_of_repeated_autumn_hour(tmp_path: Path) -> None:
+    fs = 104.0
+    t = _autumn_dst_utc_us(fs)
+    w = RecordingWriter(tmp_path / "rec", "dev", fs, flush_every_s=3600)
+    w.write(TimedSamples(t, np.tile([0.0, 0.0, 1.0], (len(t), 1)), np.zeros((len(t), 3)), False))
+    w.close()
+    meta = json.loads((tmp_path / "rec" / "session.json").read_text())
+    meta["timezone"] = "Europe/Brussels"
+    (tmp_path / "rec" / "session.json").write_text(json.dumps(meta))
+    idx = read_recording(tmp_path / "rec").data.index
+    assert idx.is_monotonic_increasing and not idx.has_duplicates
+    assert idx[0].floor("s") == pd.Timestamp("2026-10-25 02:30")
+    assert idx[-1].floor("s") == pd.Timestamp("2026-10-25 03:29:59")
+    # 02:30–03:00 CEST kept; the repeated 02:00–03:00 CET dropped; 03:00–03:30 CET kept
+    assert len(idx) == pytest.approx(3600 * fs, abs=2)
+
+
+def test_generic_csv_with_utc_offsets_crosses_autumn_change(tmp_path: Path) -> None:
+    fs = 25.0
+    t = _autumn_dst_utc_us(fs, seed=1)
+    order = np.random.default_rng(2).permutation(len(t))  # rows out of order in the file
+    times = pd.to_datetime(t[order], unit="us", utc=True)
+    frame = pd.DataFrame({"time": times.strftime("%Y-%m-%dT%H:%M:%S.%f%z"), "x": 0.0, "y": 0.0})
+    frame["z"] = 1.0
+    frame.to_csv(tmp_path / "rec.csv", index=False)
+    idx = load_any(tmp_path / "rec.csv", timezone="Europe/Brussels").data.index
+    assert idx.is_monotonic_increasing and not idx.has_duplicates
+    assert len(idx) == pytest.approx(3600 * fs, abs=2)

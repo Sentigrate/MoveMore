@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from importlib.resources import files
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import yaml
 
@@ -72,3 +73,17 @@ def to_local_naive(times: pd.Series | pd.DatetimeIndex, tz: str) -> pd.DatetimeI
     if idx.tz is None:
         idx = idx.tz_localize("UTC")
     return idx.tz_convert(tz).tz_localize(None)
+
+
+def first_pass(local: pd.DatetimeIndex) -> np.ndarray:
+    """Mask keeping each sample whose wall-clock time is later than every earlier sample's.
+
+    ``local`` must be in recording (UTC) order. When the clocks go back, local time repeats an
+    hour; keeping the first pass drops that repeat and exact duplicates, so the index stays
+    strictly increasing instead of interleaving two hours of samples.
+    """
+    t = local.as_unit("ns").asi8
+    if len(t) == 0:
+        return np.ones(0, dtype=bool)
+    previous = np.maximum.accumulate(np.concatenate([[np.iinfo(np.int64).min], t[:-1]]))
+    return t > previous

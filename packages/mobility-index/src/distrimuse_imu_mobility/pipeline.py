@@ -26,7 +26,7 @@ from distrimuse_imu_mobility.metrics.bouts import daily_bouts, walking_bouts
 from distrimuse_imu_mobility.metrics.circadian import rolling_rest_activity
 from distrimuse_imu_mobility.metrics.fragmentation import daily_fragmentation
 from distrimuse_imu_mobility.metrics.nocturnal import nightly_nocturnal
-from distrimuse_imu_mobility.metrics.sleep import detect_sleep, regularity_pairs
+from distrimuse_imu_mobility.metrics.sleep import detect_sleep, regularity_pairs, sleep_shortfall
 from distrimuse_imu_mobility.metrics.steps import daily_steps, steps_per_minute
 from distrimuse_imu_mobility.metrics.volume import daily_volume
 from distrimuse_imu_mobility.metrics.wear import daily_wear, has_enough_valid_days
@@ -129,6 +129,8 @@ def compute_recording(
     daily = wear_daily.join([volume, frag, steps, bout_stats, rhythm], how="left").join(
         nightly, how="left"
     )
+    if "sleep_shortfall_h" in cfg.index.components and "tst_h" in daily:
+        daily["sleep_shortfall_h"] = sleep_shortfall(daily["tst_h"])
     if "sleep_regularity" in cfg.index.components:
         epochs = sleep.epochs
         eligible = set(daily.index[daily["valid_day"] & daily["spt_h"].gt(0)])
@@ -138,6 +140,7 @@ def compute_recording(
             epochs["asleep"].to_numpy(bool),
             eligible,
             cfg.epochs.fine_s,
+            cfg.sleep.day_start_hour,
         )
         daily["sleep_regularity"] = pd.Series(
             {d: 200 * agree / count - 100 for d, (agree, count) in pairs.items()}, dtype=float

@@ -50,30 +50,6 @@ def personal_zscores(
     full_idx = pd.date_range(daily.index.min(), daily.index.max(), freq="D")
     out = pd.DataFrame(index=full_idx)
     for name, spec in cfg.components.items():
-        if name == "duration_proximity" and "tst_h" in daily:
-            # One reference median per evaluation day, applied to all its baseline nights.
-            duration = daily["tst_h"].where(valid).astype(float).reindex(full_idx)
-            scores = pd.Series(np.nan, index=full_idx)
-            for i, current in enumerate(duration.to_numpy()):
-                if not np.isfinite(current):
-                    continue
-                span = cfg.baseline_days
-                minimum = cfg.min_baseline_days
-                if mode == "anchored":
-                    baseline = duration.iloc[:span]
-                elif mode == "provisional":
-                    minimum = cfg.provisional_min_days
-                    baseline = duration.iloc[max(0, i - span) : i + span + 1].drop(full_idx[i])
-                else:
-                    baseline = duration.iloc[max(0, i - span) : i]
-                if baseline.count() < minimum:
-                    continue
-                center = baseline.median()
-                distances = (baseline - center).abs()
-                if distances.std() > 0:
-                    scores.iloc[i] = (distances.mean() - abs(current - center)) / distances.std()
-            out[f"z_{name}"] = scores.clip(-cfg.z_clip, cfg.z_clip)
-            continue
         if name not in daily.columns:
             out[f"z_{name}"] = np.nan
             continue
@@ -99,28 +75,40 @@ def personal_zscores(
     return out.reindex(daily.index)
 
 
+def aggregate_domains(
+    z: pd.DataFrame, cfg: IndexConfig
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series]:
+    """Combine ``z_<component>`` columns into domain scores and one composite z per row.
+
+    A domain is the mean of its available components; domain weights are renormalised over the
+    domains available in that row. Returns the domain scores, the normalised weights and the
+    composite z (NaN where no domain is available). The personal index and the population index
+    (MI-pop) both aggregate through here.
+    """
+    domains = sorted(cfg.domain_weights)
+    sub = pd.DataFrame(index=z.index)
+    for dom in domains:
+        members = [f"z_{n}" for n, s in cfg.components.items() if s.domain == dom]
+        sub[dom] = z[members].mean(axis=1, skipna=True) if members else np.nan
+    w = sub.notna().mul(pd.Series(cfg.domain_weights)[domains], axis=1)
+    w_sum = w.sum(axis=1)
+    norm_w = w.div(w_sum.where(w_sum > 0), axis=0)
+    z_comp = (sub.fillna(0.0) * norm_w).sum(axis=1).where(w_sum > 0)
+    return sub, norm_w, z_comp
+
+
 def mobility_index(
     daily: pd.DataFrame, cfg: IndexConfig, mode: BaselineMode = "trailing"
 ) -> pd.DataFrame:
     """Index (0–100), per-domain sub-scores and exact per-domain contributions per day."""
     z = personal_zscores(daily, cfg, mode)
     domains = sorted(cfg.domain_weights)
-    sub = pd.DataFrame(index=z.index)
-    for dom in domains:
-        members = [f"z_{n}" for n, s in cfg.components.items() if s.domain == dom]
-        sub[dom] = z[members].mean(axis=1, skipna=True) if members else np.nan
-
-    weights = pd.Series(cfg.domain_weights)[domains]
-    avail = sub.notna()
-    w = avail.mul(weights, axis=1)
-    w_sum = w.sum(axis=1)
-    norm_w = w.div(w_sum.where(w_sum > 0), axis=0)
-    z_comp = (sub.fillna(0.0) * norm_w).sum(axis=1).where(w_sum > 0)
+    sub, norm_w, z_comp = aggregate_domains(z, cfg)
 
     scale = 50.0 / cfg.z_clip
     out = pd.DataFrame(index=z.index)
     out["mobility_index"] = 50.0 + scale * z_comp
-    out["n_domains"] = avail.sum(axis=1)
+    out["n_domains"] = sub.notna().sum(axis=1)
     for dom in domains:
         out[f"sub_{dom}"] = 50.0 + scale * sub[dom]
         out[f"contrib_{dom}"] = scale * sub[dom].fillna(0.0) * norm_w[dom]

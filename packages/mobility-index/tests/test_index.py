@@ -14,6 +14,7 @@ from distrimuse_imu_mobility.index.trends import (
     trend_overlap,
     trend_spans,
 )
+from distrimuse_imu_mobility.metrics.sleep import sleep_shortfall
 from distrimuse_imu_mobility.pipeline import compute_index
 from distrimuse_imu_mobility.testing import T0
 
@@ -111,6 +112,17 @@ def test_trend_detection_flags_monthly_decline_not_noise(cfg: MetricsConfig) -> 
     assert score["trend_recall"] == 1.0
 
 
+def test_trend_persistence_counts_calendar_days(cfg: MetricsConfig) -> None:
+    idx = pd.date_range(T0, periods=90, freq="D")
+    falling = pd.Series(50 + np.random.default_rng(6).normal(0, 1, 90), index=idx)
+    falling.iloc[45:] -= np.arange(45) * 0.3
+    sparse = falling.iloc[::2]  # one recorded day in two: no run of consecutive days
+    trends = detect_trends(sparse, cfg.index.trend)
+    assert (trends["trend_flag_raw"] == -1).sum() >= cfg.index.trend.min_persistence_days
+    assert (trends["trend_flag"] == 0).all()
+    assert trends.index.equals(sparse.index)
+
+
 def test_persistence_alert(cfg: MetricsConfig) -> None:
     idx = pd.date_range(T0, periods=10, freq="D")
     index = pd.Series([50, 20, 20, 50, 20, 20, 20, 20, 50, 50], index=idx, dtype=float)
@@ -142,20 +154,25 @@ def test_provisional_index_scores_a_one_week_recording(cfg: MetricsConfig) -> No
     np.testing.assert_allclose(contrib, prov - 50.0, atol=1e-9)
 
 
-def test_duration_proximity_uses_only_baseline(cfg: MetricsConfig) -> None:
+def test_sleep_shortfall_h_uses_only_baseline(cfg: MetricsConfig) -> None:
     spec = cfg.index.components["sleep_efficiency"]
-    icfg = cfg.index.model_copy(update={"components": {"duration_proximity": spec}})
+    icfg = cfg.index.model_copy(
+        update={"components": {"sleep_shortfall_h": spec.model_copy(update={"sign": -1})}}
+    )
     daily = _daily(9, np.random.default_rng(42))
     daily["tst_h"] = [5.0, 6.0, 6.0, 7.0, 8.0, 8.0, 9.0, 5.0, 100.0]
 
     def current(hours: float) -> float:
         sample = daily.copy()
         sample.loc[sample.index[7], "tst_h"] = hours
-        return float(personal_zscores(sample, icfg).iloc[7]["z_duration_proximity"])
+        sample["sleep_shortfall_h"] = sleep_shortfall(sample["tst_h"])
+        return float(personal_zscores(sample, icfg).iloc[7]["z_sleep_shortfall_h"])
 
-    assert current(5) == pytest.approx(current(9))
+    assert current(7) == pytest.approx(current(9))
+    assert current(6) > current(5)
     assert current(7) > current(5)
     assert np.isnan(current(np.nan))
+    daily["sleep_shortfall_h"] = sleep_shortfall(daily["tst_h"])
     assert personal_zscores(daily, icfg).iloc[:7].isna().all().all()
 
 

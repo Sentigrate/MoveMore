@@ -35,6 +35,14 @@ NIGHT_COLUMNS = [
     "hdcza_threshold_deg",
 ]
 
+SLEEP_TARGET_H = 7.0
+"""Nightly total sleep time below which the shortfall component counts missing hours."""
+
+
+def sleep_shortfall[T: (np.ndarray, pd.Series)](tst_h: T) -> T:
+    """Hours of total sleep time below :data:`SLEEP_TARGET_H` per night; NaN stays NaN."""
+    return np.maximum(SLEEP_TARGET_H - tst_h, 0.0)
+
 
 @dataclass(frozen=True)
 class SleepResult:
@@ -153,18 +161,21 @@ def regularity_pairs(
     asleep: np.ndarray,
     days: set[pd.Timestamp],
     epoch_s: float = 5.0,
+    day_start_hour: int = 12,
 ) -> dict[pd.Timestamp, tuple[int, int]]:
     """Main-sleep state matches and common wear 24 h apart, keyed by later morning.
 
-    Use complete epochs shared by both noon-to-noon days. Outside the detected
-    main sleep window worn epochs count as awake. Only pass valid detected nights.
+    Compares the two sleep days (``day_start_hour`` to ``day_start_hour``) that end on the
+    mornings of d − 1 and d, on epochs worn in both; a pair needs 18 h of common wear. Outside
+    the detected main sleep window worn epochs count as awake. Only pass valid detected nights.
     """
     day_n = round(86400 / epoch_s)
     out: dict[pd.Timestamp, tuple[int, int]] = {}
     for d in days:
         if d - pd.Timedelta(days=1) not in days:
             continue
-        i = int((d - pd.Timedelta(hours=36) - start).total_seconds() // epoch_s)
+        earlier = d - pd.Timedelta(days=2) + pd.Timedelta(hours=day_start_hour)
+        i = int((earlier - start).total_seconds() // epoch_s)
         lo, hi = max(0, i), min(i + day_n, len(wear) - day_n)
         if hi <= lo:
             continue

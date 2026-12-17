@@ -19,6 +19,7 @@ from distrimuse_imu_mobility.io.base import (
     LabelledRecording,
     dataset_entry,
     dataset_path,
+    first_pass,
     to_local_naive,
 )
 from distrimuse_imu_mobility.schema import AccelRecording
@@ -45,7 +46,8 @@ def load_v35(
             data = pd.DataFrame(
                 (s[ACC_COLUMNS] / GRAVITY).to_numpy(), index=index, columns=["x", "y", "z"]
             )
-            data = data[~data.index.duplicated()]
+            keep = first_pass(index)
+            data = data[keep]
             rec = AccelRecording(
                 data=data,
                 fs=float(FS),
@@ -54,4 +56,4 @@ def load_v35(
                 meta={"split": split, "person_id": int(person), "scenario_id": int(scenario)},
             )
             labels = pd.DataFrame(s[LABEL_COLUMNS].to_numpy(), index=index, columns=LABEL_COLUMNS)
-            yield LabelledRecording(rec, labels[~labels.index.duplicated()])
+            yield LabelledRecording(rec, labels[keep])

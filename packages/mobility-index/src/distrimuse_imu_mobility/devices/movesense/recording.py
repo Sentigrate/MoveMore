@@ -23,6 +23,7 @@ import numpy as np
 import pandas as pd
 
 from distrimuse_imu_mobility.devices.movesense.clock import TimedSamples, host_timezone
+from distrimuse_imu_mobility.io.base import first_pass
 from distrimuse_imu_mobility.schema import AccelRecording
 
 COLUMNS = ["time_utc_ns", "acc_x", "acc_y", "acc_z", "gyr_x", "gyr_y", "gyr_z"]
@@ -228,7 +229,7 @@ def read_recording(folder: str | Path, subject_id: str | None = None) -> AccelRe
         index=local,
         columns=["x", "y", "z"],
     )
-    data = data[~data.index.duplicated()]
+    data = data[first_pass(data.index)]
     return AccelRecording(
         data,
         info.sample_rate_hz,

@@ -46,16 +46,18 @@ def detect_trends(index: pd.Series, cfg: TrendConfig) -> pd.DataFrame:
         columns=["trend_slope_per_day", "trend_rel_change", "trend_p", "trend_flag"],
     )
     # Overlapping windows are re-tested every day, which inflates false alarms; a trend only
-    # counts once the window flag has held for ``min_persistence_days`` consecutive days.
-    raw = out["trend_flag"].to_numpy()
+    # counts once the window flag has held for ``min_persistence_days`` consecutive calendar
+    # days. A day missing from ``index`` breaks the run.
+    calendar = pd.date_range(out.index.min(), out.index.max(), freq="D")
+    raw = out["trend_flag"].reindex(calendar, fill_value=0).to_numpy()
     persistent = np.zeros(len(raw), dtype=int)
     for direction in (-1, 1):
         starts, lengths = runs(raw == direction).of(True)
         for st, n in zip(starts, lengths, strict=True):
             if n >= cfg.min_persistence_days:
                 persistent[st + cfg.min_persistence_days - 1 : st + n] = direction
-    out["trend_flag_raw"] = raw
-    out["trend_flag"] = persistent
+    out["trend_flag_raw"] = out["trend_flag"]
+    out["trend_flag"] = pd.Series(persistent, index=calendar).reindex(out.index)
     out.index.name = "date"
     return out
 
